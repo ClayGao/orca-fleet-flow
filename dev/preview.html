@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fleet Flow preview</title>
+    <style>
+      body { margin: 0; padding: 12px; font: 13px -apple-system, 'PingFang TC', system-ui, sans-serif; background: #888; }
+      .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+      .bar label, .bar button, .bar select { font: inherit; }
+      .frames { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+      .frames figure { margin: 0; }
+      .frames figcaption { color: #fff; margin-bottom: 4px; }
+      iframe { width: 420px; height: 860px; border: 0; display: block; }
+      .note { color: #fff; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <label>Scenario
+        <select id="scenario">
+          <option value="busy">Busy (default)</option>
+          <option value="crowd">Crowd (shaped like real data)</option>
+          <option value="calm">Calm</option>
+          <option value="partial">One command failed</option>
+          <option value="loading">No data yet</option>
+          <option value="cli-error">CLI failed</option>
+          <option value="orca-down">Orca not running</option>
+          <option value="worker-down">Worker unreachable</option>
+        </select>
+      </label>
+      <label>Width
+        <select id="width">
+          <option value="420">420 px (right sidebar, top to bottom)</option>
+          <option value="320">320 px</option>
+          <option value="600">600 px (left to right)</option>
+          <option value="900">900 px (left to right)</option>
+        </select>
+      </label>
+      <button id="step">Simulate a state change</button>
+      <span class="note">Left: light. Right: dark. With enough width the board runs left to right (the switch is at about 558 px now). All data is made up (test/fixtures.js). To check reduced motion, emulate prefers-reduced-motion in the browser.</span>
+    </div>
+    <div class="frames">
+      <figure><figcaption>Light</figcaption><iframe id="light" title="Light"></iframe></figure>
+      <figure><figcaption>Dark</figcaption><iframe id="dark" title="Dark"></iframe></figure>
+    </div>
+    <script type="module" src="./preview.js"></script>
+  </body>
+</html>

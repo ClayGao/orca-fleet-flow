@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fleet Flow</title>
+    <link rel="stylesheet" href="./panel.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="top"><span id="summary"></span></header>
+      <div id="banner" role="status" hidden></div>
+      <section id="screen" hidden></section>
+      <div id="scroller">
+        <div id="canvas"><svg id="lines" aria-hidden="true"></svg></div>
+      </div>
+      <div id="detail" role="status" hidden></div>
+    </div>
+    <script type="module" src="./boot.js"></script>
+  </body>
+</html>

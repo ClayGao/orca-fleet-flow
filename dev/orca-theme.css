@@ -1,0 +1,38 @@
+html.light {
+  --orca-background: #ffffff;
+  --orca-foreground: #0a0a0a;
+  --orca-card: #ffffff;
+  --orca-card-foreground: #0a0a0a;
+  --orca-popover: #ffffff;
+  --orca-popover-foreground: #0a0a0a;
+  --orca-primary: #171717;
+  --orca-primary-foreground: #fafafa;
+  --orca-secondary: #f5f5f5;
+  --orca-muted: #f5f5f5;
+  --orca-muted-foreground: #737373;
+  --orca-accent: #f5f5f5;
+  --orca-destructive: #dc2626;
+  --orca-border: #e5e5e5;
+  --orca-ring: #a3a3a3;
+  --orca-radius: 8px;
+  --orca-font-sans: -apple-system, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
+}
+html.dark {
+  --orca-background: #141414;
+  --orca-foreground: #f5f5f5;
+  --orca-card: #1c1c1c;
+  --orca-card-foreground: #f5f5f5;
+  --orca-popover: #1c1c1c;
+  --orca-popover-foreground: #f5f5f5;
+  --orca-primary: #e5e5e5;
+  --orca-primary-foreground: #171717;
+  --orca-secondary: #262626;
+  --orca-muted: #262626;
+  --orca-muted-foreground: #a3a3a3;
+  --orca-accent: #262626;
+  --orca-destructive: #f05252;
+  --orca-border: #2e2e2e;
+  --orca-ring: #525252;
+  --orca-radius: 8px;
+  --orca-font-sans: -apple-system, 'PingFang TC', 'Noto Sans TC', system-ui, sans-serif;
+}

@@ -1,0 +1,4 @@
+node_modules/
+.orca/
+dev/out/
+.playwright-mcp/

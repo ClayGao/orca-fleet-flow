@@ -1,0 +1,13 @@
+{
+  "name": "fleet-flow",
+  "private": true,
+  "description": "A live board in the right sidebar: which bot and which agent is working, and on what. The worker gets the data from the read-only orca CLI.",
+  "license": "MIT",
+  "repository": "https://github.com/ClayGao/orca-fleet-flow",
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.js",
+    "collect": "node dev/collect-live.mjs",
+    "preview": "node dev/serve.mjs"
+  }
+}

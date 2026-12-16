@@ -1,0 +1,112 @@
+{
+  "manifestVersion": 2,
+  "id": "fleet-flow",
+  "name": "Fleet Flow",
+  "version": "0.1.0",
+  "description": "A live board in the right sidebar: which bot and which agent is working, and on what. The worker gets the data from the read-only orca CLI.",
+  "author": {
+    "name": "ClayGao",
+    "url": "https://github.com/ClayGao"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/ClayGao/orca-fleet-flow",
+  "icon": "media/icon.png",
+  "cover": {
+    "path": "media/cover.png",
+    "alt": "Fleet Flow in the dark theme, sample data: a bot's chats and work items run left to right into workspaces, agents and a pull request; two ask for your call."
+  },
+  "screenshots": [
+    {
+      "path": "media/screenshot-light.png",
+      "alt": "Light theme, sample data: after a click on the Home chat's message button, labelled dashed lines lead to each card it exchanged messages with.",
+      "caption": "Click a card's message button to draw its message lines"
+    },
+    {
+      "path": "media/screenshot-dark.png",
+      "alt": "Dark theme, a larger sample fleet: running cards glow green, two waiting cards carry a Your call button, and quiet nodes fold into rows of chips.",
+      "caption": "Left to right when there is room"
+    },
+    {
+      "path": "media/screenshot-sidebar.png",
+      "alt": "The right sidebar at 420 px, light, dark and with a larger sample fleet: the board runs top to bottom, one line per card.",
+      "caption": "Top to bottom in a narrow sidebar"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.js",
+  "contributes": {
+    "panels": [
+      {
+        "id": "fleet-flow",
+        "title": "Fleet Flow",
+        "icon": "activity",
+        "entry": "src/ui/index.html",
+        "ui": "html"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      }
+    ],
+    "commands": [
+      {
+        "id": "fleet-flow.show",
+        "title": "Fleet Flow: Open Board"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "fleet-status",
+        "text": "Fleet Flow",
+        "icon": "activity",
+        "tooltip": "Fleet Flow: click to open the board",
+        "command": "fleet-flow.show"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "fleet-flow-board",
+        "title": "Fleet Flow",
+        "extensions": [
+          ".fleetflow"
+        ],
+        "entry": "src/ui/index.html",
+        "priority": "default",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "fleet-flow-board",
+        "title": "Fleet Flow Board (works in a split)",
+        "extension": ".fleetflow",
+        "template": "src/ui/board.fleetflow"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ]
+}

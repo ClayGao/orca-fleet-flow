@@ -1,0 +1,232 @@
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.ask-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ask-group {
+  display: grid;
+  gap: 5px;
+}
+html[data-surface] code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--b-soft);
+  font-family: ui-monospace, 'SF Mono', monospace;
+  font-size: max(11px, 0.92em);
+}
+html[data-surface] strong,
+html[data-surface] code.bold {
+  font-weight: 640;
+}
+.ask-context {
+  flex: none;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 24;
+  cursor: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  color: var(--b-ink2);
+  white-space: pre-wrap;
+}
+.ask-context.whole {
+  -webkit-line-clamp: none;
+}
+.ask-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--b-star);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.ask-link.ask-more {
+  align-self: flex-start;
+  margin-top: -5px;
+  font-weight: 560;
+}
+.ask-stop {
+  padding: 9px 12px 11px;
+  border-top: 1px solid var(--b-hair);
+  background: var(--b-ask);
+}
+.ask-detail,
+.ask-hint {
+  color: var(--b-ink3);
+  font-size: 11px;
+}
+.ask-q {
+  margin-bottom: 3px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 640;
+  letter-spacing: -0.005em;
+  white-space: pre-wrap;
+  text-wrap: pretty;
+}
+.ask-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 29px;
+  padding: 3px 9px 4px 5px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--b-card);
+  box-shadow: 0 0 0 1px var(--b-hair2);
+  font-weight: 510;
+  text-align: left;
+  cursor: pointer;
+}
+.ask-option:hover:not(:disabled, .ask-sending),
+.ask-option.on {
+  box-shadow: 0 0 0 1.5px var(--b-ink);
+}
+.ask-option:disabled {
+  cursor: default;
+}
+.ask-option:disabled:not(.on) {
+  opacity: 0.45;
+}
+.ask-n {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--b-soft);
+  color: var(--b-ink2);
+  font: 600 11px/20px ui-monospace, 'SF Mono', monospace;
+  text-align: center;
+}
+.ask-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ask-label {
+  white-space: pre-wrap;
+}
+.ask-star {
+  flex: none;
+  color: var(--b-star);
+}
+.ask-option.ask-other {
+  min-height: 24px;
+  color: var(--b-ink3);
+}
+.ask-option.ask-other:not(:hover) {
+  background: none;
+  box-shadow: none;
+}
+.ask-other .ask-n {
+  background: none;
+}
+.ask-option.ask-sending {
+  overflow: hidden;
+  background: var(--b-ink);
+  color: var(--b-card);
+  box-shadow: none;
+  cursor: default;
+}
+.ask-sending .ask-n,
+.ask-undo {
+  background: rgba(127, 127, 127, 0.35);
+  color: inherit;
+}
+.ask-undo {
+  flex: none;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  font-weight: 640;
+  cursor: pointer;
+}
+.ask-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--b-yellow);
+  transform-origin: 0 0;
+  animation: ask-bar 3s linear both;
+}
+.ask-type {
+  display: flex;
+  gap: 6px;
+}
+.ask-input {
+  flex: 1;
+  min-width: 0;
+  height: 29px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--b-card);
+  box-shadow: 0 0 0 1.5px var(--b-ink);
+  color: inherit;
+  font: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.ask-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ask-note {
+  color: var(--b-ink2);
+}
+.ask-note.good {
+  color: var(--ff-green-text);
+  font-weight: 560;
+}
+.ask-note.bad {
+  color: var(--ff-red);
+}
+.ask-act {
+  flex: none;
+  align-self: flex-start;
+  min-height: 27px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--b-card);
+  box-shadow: 0 0 0 1px var(--b-hair2);
+  font-weight: 560;
+  cursor: pointer;
+}
+.ask-act:hover:not(:disabled) {
+  box-shadow: 0 0 0 1.5px var(--b-ink);
+}
+.ask-act:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ask :focus-visible {
+  outline: 2px solid var(--b-star);
+  outline-offset: 2px;
+}
+@keyframes ask-bar {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

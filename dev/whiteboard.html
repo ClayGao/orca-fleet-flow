@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fleet Flow whiteboard preview</title>
+    <style>
+      html, body { margin: 0; height: 100%; }
+      body { display: flex; flex-direction: column; font: 12px -apple-system, 'PingFang TC', system-ui, sans-serif; background: #55585e; color: #fff; }
+      .bar { flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 10px; }
+      .bar button { font: inherit; }
+      .frames { flex: 1; min-height: 0; display: flex; gap: 6px; }
+      iframe { border: 0; height: 100%; }
+      #board { flex: 1; min-width: 0; }
+      #side { width: 440px; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <button id="theme">Light / dark</button>
+      <button id="toggle">Sidebar on / off</button>
+      <span>Left: the .fleetflow tab. Right: the right sidebar. Click a card in the sidebar and the whiteboard moves to it. Opening things in Orca only works inside Orca.</span>
+    </div>
+    <div class="frames"><iframe id="board" title="Whiteboard"></iframe><iframe id="side" title="Sidebar"></iframe></div>
+    <script type="module" src="./whiteboard.js"></script>
+  </body>
+</html>

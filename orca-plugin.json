@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "fleet-flow",
   "name": "Fleet Flow",
-  "version": "0.1.0",
-  "description": "A live board in the right sidebar: which bot and which agent is working, and on what. The worker gets the data from the read-only orca CLI.",
+  "version": "0.2.0",
+  "description": "A live board of which bot and which agent is working, and on what. The worker reads the orca CLI. It sends text to an agent only when you answer or write, on the board or in the sidebar.",
   "author": {
     "name": "ClayGao",
     "url": "https://github.com/ClayGao"
@@ -13,23 +13,23 @@
   "icon": "media/icon.png",
   "cover": {
     "path": "media/cover.png",
-    "alt": "Fleet Flow in the dark theme, sample data: a bot's chats and work items run left to right into workspaces, agents and a pull request; two ask for your call."
+    "alt": "Dark theme, sample data: a bot's chat leads left to right to two yellow question cards with options, a work item, and a running agent's conversation."
   },
   "screenshots": [
     {
       "path": "media/screenshot-light.png",
-      "alt": "Light theme, sample data: after a click on the Home chat's message button, labelled dashed lines lead to each card it exchanged messages with.",
-      "caption": "Click a card's message button to draw its message lines"
+      "alt": "Light theme, sample data: the bot's open conversation on the left, two yellow question cards with option buttons, and a running agent on the right.",
+      "caption": "Follow the work left to right, and answer questions on the card"
     },
     {
       "path": "media/screenshot-dark.png",
-      "alt": "Dark theme, a larger sample fleet: running cards glow green, two waiting cards carry a Your call button, and quiet nodes fold into rows of chips.",
-      "caption": "Left to right when there is room"
+      "alt": "Dark theme, sample data: two work items lead right to running agents with open conversations, and one of them leads on to an agent it started.",
+      "caption": "From a work item to its agent, and on to the agents it started"
     },
     {
       "path": "media/screenshot-sidebar.png",
-      "alt": "The right sidebar at 420 px, light, dark and with a larger sample fleet: the board runs top to bottom, one line per card.",
-      "caption": "Top to bottom in a narrow sidebar"
+      "alt": "The right sidebar, sample data: a yellow question card with options above running agents, in light and dark, and with four questions waiting.",
+      "caption": "The same cards in the right sidebar. One button there turns it into the board"
     }
   ],
   "engines": {
@@ -81,7 +81,7 @@
         "extensions": [
           ".fleetflow"
         ],
-        "entry": "src/ui/index.html",
+        "entry": "src/ui/board.html",
         "priority": "default",
         "frame": "isolated"
       }

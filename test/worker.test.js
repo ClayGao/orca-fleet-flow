@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createWorker, EVENT_COALESCE_MS, STATUS_ITEM } from '../src/worker.js'
-import { answer, fakeCli } from './fixtures.js'
+import { answer, fakeCli, T_CHECKOUT } from './fixtures.js'
 
 const NOW = 1_765_000_000_000
 
@@ -295,4 +295,118 @@ test('ping carries a version: it goes up only when the picture changes, and hell
   const next = await t.handlers['fleet.ping']()
   assert.equal(next.seq, first.seq + 1)
   assert.equal((await t.handlers['fleet.hello']()).seq, next.seq)
+})
+
+test('a typed message is refused for a chat that waits for an answer, and mail shows who sent it', async () => {
+  const t = setup()
+  await t.worker.cycle('full')
+  const { nodes } = t.worker.current.snapshot
+  const { targets } = t.worker.current
+  const key = '0a1b2c3d-0000-4000-8000-000000000001'
+  const waiting = nodes.find((n) => n.state === 'waiting' && targets.get(n.id)?.session)
+  assert.deepEqual(await t.handlers['fleet.say']({ id: waiting.id, key, text: 'Yes' }), { ok: false, reason: 'failed', code: 'asking' })
+  assert.equal(t.execs.filter((args) => args[1] === 'send').length, 0)
+  const running = nodes.find((n) => n.kind === 'agent' && n.state === 'running' && targets.get(n.id)?.session)
+  assert.equal((await t.handlers['fleet.say']({ id: running.id, key, text: 'Go on' })).ok, true)
+  assert.equal(t.execs.filter((args) => args[1] === 'send').length, 1)
+  const { talks } = await t.handlers['fleet.talks']({ cards: [{ id: running.id, rev: '' }] })
+  const mail = talks[0].talk.entries.find((e) => e.kind === 'mail')
+  assert.equal(mail.from, nodes.find((n) => n.kind === 'bot').title)
+  assert.ok(t.worker.current.senderOf(T_CHECKOUT))
+  assert.equal(t.worker.current.senderOf('structworker_nobody'), null)
+})
+
+test('hello hands over the questions the worker holds only when the board asks for them', async () => {
+  const t = setup()
+  await t.worker.cycle('full')
+  const { nodes } = await t.handlers['fleet.hello']()
+  const { id } = nodes.find((n) => n.title.startsWith('#31'))
+  assert.deepEqual((await t.handlers['fleet.hello']({ asks: true })).asks, {})
+  const read = await t.handlers['fleet.ask']({ id })
+  assert.equal(read.state, 'open')
+  assert.deepEqual((await t.handlers['fleet.hello']({ asks: true })).asks, { [id]: read })
+  assert.equal('asks' in (await t.handlers['fleet.hello']()), false)
+  assert.ok(!JSON.stringify(t.posts).includes(read.ask.questions[0].options[0].label))
+})
+
+test('the sidebar asks for a question the worker already read, and it is not read again until it changes', async () => {
+  const t = setup()
+  await t.worker.cycle('full')
+  const { id } = t.worker.current.snapshot.nodes.find((n) => n.title.startsWith('#31'))
+  const shows = () => t.execs.filter((args) => args.slice(0, 3).join(' ') === 'bot item show').length
+  const first = await t.handlers['fleet.ask']({ id, reuse: true })
+  const once = shows()
+  assert.ok(once > 0)
+  t.advance(60_000)
+  assert.deepEqual(await t.handlers['fleet.ask']({ id, reuse: true }), first)
+  assert.equal(shows(), once)
+  await t.handlers['fleet.ask']({ id })
+  assert.ok(shows() > once)
+})
+
+test('two pages that answer one question send once, and the other page is told', async () => {
+  const t = setup()
+  await t.worker.cycle('full')
+  const ask = () => t.worker.current.snapshot.nodes.find((n) => n.title.startsWith('#31'))
+  const { id } = ask()
+  await t.handlers['fleet.ask']({ id })
+  const before = t.posts.length
+  const picks = (option) => ({ id, event: 'e31', picks: [{ options: [option], other: '' }] })
+  const [a, b] = await Promise.all([t.handlers['fleet.answer'](picks(0)), t.handlers['fleet.answer'](picks(1))])
+  assert.equal(t.execs.filter((args) => args[1] === 'send').length, 1)
+  assert.deepEqual([a.state, b.state, b.said], ['sent', 'sent', a.said])
+  assert.equal(ask().ask.state, 'sent')
+  assert.equal(t.posts.length, before + 1)
+  assert.ok(!JSON.stringify(t.posts).includes(a.said[0]))
+})
+
+test('every board in view is asked, one that shows the card is enough, and a ping repeats only what is still open', async () => {
+  const t = setup()
+  await t.worker.cycle('full')
+  const [one, two] = t.worker.current.snapshot.nodes.filter((n) => n.kind === 'workspace').map((n) => n.id)
+  const side = { panel: { id: 'p1', surface: 'panel' } }
+  const board = (id) => ({ panel: { id, surface: 'editor' } })
+  const ping = (id) => t.handlers['fleet.ping']({ visible: true }, board(id))
+  const asked = () => t.posts.filter((p) => p.event === 'fleet.focus')
+  const opened = () => t.calls.filter((c) => c.method === 'workspace.open').length
+  ping('e1')
+  ping('e2')
+  const first = t.handlers['fleet.open']({ id: one }, side)
+  assert.equal(asked().length, 2)
+  const { n } = asked()[0].payload
+  assert.deepEqual([ping('e1').focus, ping('e2').focus, ping('e3').focus], [{ id: one, n }, { id: one, n }, undefined])
+  t.handlers['fleet.shown']({ n, shown: false }, board('e1'))
+  assert.deepEqual([ping('e1').focus, ping('e2').focus], [undefined, { id: one, n }])
+  t.handlers['fleet.shown']({ n, shown: true }, board('e2'))
+  assert.deepEqual(await first, { ok: true, how: 'board' })
+  assert.deepEqual([ping('e2').focus, opened()], [undefined, 0])
+  const second = t.handlers['fleet.open']({ id: two }, side)
+  const next = asked().at(-1).payload.n
+  t.handlers['fleet.shown']({ n: next, shown: true }, board('e1'))
+  assert.equal((await second).how, 'board')
+  assert.deepEqual([ping('e1').focus, ping('e2').focus], [undefined, { id: two, n: next }])
+  const third = t.handlers['fleet.open']({ id: one }, side)
+  const last = asked().at(-1).payload.n
+  for (const id of ['e1', 'e2', 'e3']) t.handlers['fleet.shown']({ n: last, shown: false }, board(id))
+  assert.equal((await third).how, 'workspace')
+  assert.deepEqual([ping('e1').focus, opened()], [undefined, 1])
+  const silent = t.handlers['fleet.open']({ id: two }, side)
+  t.timeouts.at(-1).fn()
+  assert.equal((await silent).how, 'workspace')
+  assert.deepEqual([ping('e1').focus, opened()], [undefined, 2])
+})
+
+test('a click in the sidebar goes to a board in view first, and "Answer in Orca" goes straight to Orca', async () => {
+  const t = setup()
+  await t.worker.cycle('full')
+  const { id } = t.worker.current.snapshot.nodes.find((n) => n.kind === 'workspace')
+  const side = { panel: { id: 'p1', surface: 'panel' } }
+  t.handlers['fleet.ping']({ visible: true }, { panel: { id: 'e1', surface: 'editor' } })
+  const click = t.handlers['fleet.open']({ id }, side)
+  const { n } = t.posts.find((p) => p.event === 'fleet.focus').payload
+  t.handlers['fleet.shown']({ n, shown: true })
+  assert.deepEqual(await click, { ok: true, how: 'board' })
+  assert.equal((await t.handlers['fleet.open']({ id }, side)).how, 'workspace')
+  assert.equal((await t.handlers['fleet.open']({ id, direct: true }, side)).how, 'workspace')
+  assert.equal(t.posts.filter((p) => p.event === 'fleet.focus').length, 1)
 })

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
-const css = read('src/ui/panel.css').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = ['panel', 'look', 'board', 'ask', 'side'].map((name) => read(`src/ui/${name}.css`)).join('').replace(/\/\*[\s\S]*?\*\//g, '')
 
 const keyframes = new Map()
 let rest = css
@@ -31,7 +31,7 @@ const rules = [...rest.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => {
 })
 const loops = rules.filter((r) => r.infinite)
 
-test('panel.css has loops to check (the parser found them)', () => {
+test('the styles have loops to check (the parser found them)', () => {
   assert.ok(keyframes.size >= 3, `keyframes found: ${[...keyframes.keys()]}`)
   assert.ok(loops.length >= 3, `loops found: ${loops.map((r) => r.selector)}`)
   for (const r of loops) assert.ok(r.names.length > 0, `${r.selector}: a loop with no known @keyframes`)
@@ -68,6 +68,6 @@ test('a hidden page pauses every loop, and reduced motion turns them all off', (
   const reduced = rest.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*)$/)?.[1] ?? ''
   assert.match(reduced, /animation:\s*none\s*!important/)
   const main = read('src/ui/main.js')
-  assert.match(main, /addEventListener\('visibilitychange'/)
+  assert.match(main, /life\.on\(document, 'visibilitychange'/)
   assert.match(main, /data-ff-paused/)
 })

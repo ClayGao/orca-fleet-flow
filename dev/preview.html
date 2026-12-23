@@ -10,7 +10,7 @@
       .frames { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
       .frames figure { margin: 0; }
       .frames figcaption { color: #fff; margin-bottom: 4px; }
-      iframe { width: 420px; height: 860px; border: 0; display: block; }
+      iframe { width: 394px; height: 860px; border: 0; display: block; }
       .note { color: #fff; font-size: 12px; }
     </style>
   </head>
@@ -18,7 +18,8 @@
     <div class="bar">
       <label>Scenario
         <select id="scenario">
-          <option value="busy">Busy (default)</option>
+          <option value="board">Questions and running agents (default)</option>
+          <option value="busy">Busy</option>
           <option value="crowd">Crowd (shaped like real data)</option>
           <option value="calm">Calm</option>
           <option value="partial">One command failed</option>
@@ -30,14 +31,14 @@
       </label>
       <label>Width
         <select id="width">
-          <option value="420">420 px (right sidebar, top to bottom)</option>
+          <option value="394">394 px (right sidebar)</option>
           <option value="320">320 px</option>
-          <option value="600">600 px (left to right)</option>
-          <option value="900">900 px (left to right)</option>
+          <option value="560">560 px</option>
+          <option value="800">800 px (two columns)</option>
         </select>
       </label>
       <button id="step">Simulate a state change</button>
-      <span class="note">Left: light. Right: dark. With enough width the board runs left to right (the switch is at about 558 px now). All data is made up (test/fixtures.js). To check reduced motion, emulate prefers-reduced-motion in the browser.</span>
+      <span class="note">Left: light. Right: dark. From 720 px wide it has two columns. All data is made up (test/fixtures.js). To check reduced motion, emulate prefers-reduced-motion in the browser.</span>
     </div>
     <div class="frames">
       <figure><figcaption>Light</figcaption><iframe id="light" title="Light"></iframe></figure>

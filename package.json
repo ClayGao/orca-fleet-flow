@@ -1,7 +1,7 @@
 {
   "name": "fleet-flow",
   "private": true,
-  "description": "A live board in the right sidebar: which bot and which agent is working, and on what. The worker gets the data from the read-only orca CLI.",
+  "description": "A live board of which bot and which agent is working, and on what. The worker reads the orca CLI. It sends text to an agent only when you press an option or Enter.",
   "license": "MIT",
   "repository": "https://github.com/ClayGao/orca-fleet-flow",
   "type": "module",

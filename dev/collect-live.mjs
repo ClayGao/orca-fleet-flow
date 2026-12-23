@@ -32,7 +32,7 @@ for (const pass of ['cold', 'warm']) {
   console.log('payload dispatch vs exact terminal match: agree', stats.payloadAgrees, 'disagree', stats.payloadDisagrees)
   console.log('distinct unknown addresses per unknown node', JSON.stringify(stats.unknownAddresses))
   console.log('worker-show cached', Object.keys(collector.state.workers).length, '| states', JSON.stringify(tally(Object.values(collector.state.workers), (w) => w.state)))
-  console.log('runs', collector.state.runs.length, '| with coordinator', Object.values(collector.state.runCoordinators).filter(Boolean).length)
+  console.log('runs', Object.keys(collector.state.runsAt).length, '| with coordinator', Object.values(collector.state.runCoordinators).filter(Boolean).length)
   console.log('snapshot bytes', bytes, `(${(bytes / 1024).toFixed(1)} KiB)`)
   console.log('last ms per command', JSON.stringify(collector.state.timings))
 }

@@ -5,6 +5,9 @@ import { join } from 'node:path'
 import { ORCA_BIN, assertAllowed, commands, isAllowed, isBotName, isDispatchId, isRunId } from '../src/core/commands.js'
 import { makeRunner } from '../src/core/runner.js'
 
+const UID = '0a1b2c3d-0000-4000-8000-000000000031'
+const CHAT = `orca_session_id:${UID}`
+
 test('ids are format-checked', () => {
   assert.equal(isDispatchId('ctx_0123456789ab'), true)
   for (const bad of ['ctx_0123456789AB', 'ctx_0123456789a', 'ctx_0123456789ab5', ' ctx_0123456789ab', 'ctx_0123456789ab\n', '--dispatch', '', null, 7]) {
@@ -21,6 +24,7 @@ test('builders refuse bad ids before anything runs', () => {
   assert.throws(() => commands.workerShow('ctx_bad'))
   assert.throws(() => commands.workerShow('$(touch /tmp/x)'))
   assert.throws(() => commands.runShow('--removed'))
+  for (const bad of ['--full', '-x', 'a b', 'a;b', 'a\n', 'x'.repeat(401)]) assert.throws(() => commands.runList(bad), bad)
   assert.throws(() => commands.botChats('--json'))
   assert.throws(() => commands.botItems(undefined))
 })
@@ -34,7 +38,12 @@ test('every builder makes an allowed argv, and only those are allowed', () => {
     commands.workerShow('ctx_0123456789ab'),
     commands.inbox(),
     commands.runList(),
+    commands.runList('eyJpZCI6InJ1bl8xIn0'),
+    commands.runList('eyJpZCI6InJ1bl8xIn0='),
     commands.runShow('run_0a1b2c3d4e5f'),
+    commands.itemShow(UID),
+    commands.agentSend(CHAT, 'Ship it\n(Answer to item #31, question: Ship?)'),
+    commands.agentSend(CHAT, '--now', UID),
     commands.pluginOpen()
   ]
   for (const c of built) assert.equal(isAllowed(c.args), true, c.label)
@@ -42,13 +51,25 @@ test('every builder makes an allowed argv, and only those are allowed', () => {
     ['orchestration', 'send', '--to', 'x', '--json'],
     ['orchestration', 'reply', '--id', 'x'],
     ['orchestration', 'worker-start', '--spec', 'x'],
+    ['orchestration', 'worker-show', '--dispatch', 'ctx_0123456789ab', '--json'],
     ['orchestration', 'worker-stop', '--dispatch', 'ctx_0123456789ab'],
     ['terminal', 'send', '--terminal', 'term_x', '--text', 'hi'],
     ['bot', 'item', 'set', '31', '--status', 'done'],
     ['bot', 'reply', '--text', 'hi'],
     ['automations', 'list'],
     ['worktree', 'ps', '--json', '--since', '1d'],
+    ['orchestration', 'run-list', '--limit', '100', '--cursor', '--full', '--json'],
     ['bot', 'item', 'show', '29', '--json'],
+    ['bot', 'item', 'show', UID, '--after', '--x', '--json'],
+    ['bot', 'item', 'comment', UID, '--text', 'hi', '--json'],
+    ['agent', 'send', CHAT, 'hi', '--json'],
+    ['agent', 'send', '--id', CHAT, '--text', '--now', '--json'],
+    ['agent', 'send', '--id', CHAT, '--text=hi', '--now', '--json'],
+    ['agent', 'send', '--id', CHAT, '--text=', '--json'],
+    ['agent', 'send', '--id', CHAT, '--text=/clear', '--json'],
+    ['agent', 'send', '--id', CHAT, '--text=hi', '--environment', 'x', '--json'],
+    ['agent', 'send', '--id', CHAT, '--text=hi', '--retry-request', 'x', '--json'],
+    ['agent', 'send', '--id', 'term_x', '--text=hi', '--json'],
     ['plugin', 'open', 'local.other', '--panel', 'fleet-flow', '--json'],
     ['plugin', 'dev', 'load', '.'],
     ['worktree', 'ps'],
@@ -89,7 +110,7 @@ test('runner failures carry a code and never the output text', async () => {
   for (const r of [timeout, cliError, garbage, missing]) assert.ok(!JSON.stringify(r).includes(secret))
 })
 
-test('no write-capable orca subcommand appears anywhere in the plugin source', () => {
+test('agent send in one builder is the only write-capable subcommand in the plugin source', () => {
   const files = []
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -100,9 +121,12 @@ test('no write-capable orca subcommand appears anywhere in the plugin source', (
   }
   walk(new URL('../src', import.meta.url).pathname)
   assert.ok(files.length > 5)
+  const SEND_ARGV = "args: ['agent', 'send', '--id', checked(ID_FORMATS.session, session), `--text=${text}`, ...(retry ? ['--retry-request', checked(ID_FORMATS.uuid, retry)] : []), '--json']"
   const forbidden = ["'send'", "'reply'", "'worker-start'", "'worker-stop'", "'terminal'", "'set'", "'automations'", "'dev'", "'install'", "'enable'", "'dispatch'"]
   for (const file of files) {
-    const text = readFileSync(file, 'utf8')
+    const source = readFileSync(file, 'utf8')
+    const text = file.endsWith('/core/commands.js') ? source.replace(SEND_ARGV, 'args: []') : source
+    if (file.endsWith('/core/commands.js')) assert.notEqual(text, source)
     for (const word of forbidden) {
       assert.ok(!text.includes(`args: [${word}`) && !new RegExp(`args:\\s*\\[[^\\]]*${word}`).test(text), `${file} has ${word} in an argv`)
     }

@@ -7,6 +7,22 @@ export function clip(value, max = MAX_TITLE) {
   return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : flat
 }
 
+export const MAX_TALK_TEXT = 6000
+
+export function longText(value, max = MAX_TALK_TEXT) {
+  if (typeof value !== 'string') return ''
+  const clean = value
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  if (clean.length <= max) return clean
+  const cut = clean.slice(0, max)
+  return `${/[\ud800-\udbff]$/.test(cut) ? cut.slice(0, -1) : cut}…`
+}
+
+export const withoutPaths = (text) => text.replace(/[ \t]*@"(?:~?\/|[A-Za-z]:\\)[^"\n]*"/g, '').replace(/\n{3,}/g, '\n\n').trim()
+
 export function token(value, fallback = 'unknown') {
   return typeof value === 'string' && /^[a-z][a-z0-9_-]{0,31}$/i.test(value) ? value : fallback
 }

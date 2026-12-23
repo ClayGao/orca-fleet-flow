@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { makeCollector } from '../src/core/collector.js'
+import { makeCollector, MAX_RUN_PAGES } from '../src/core/collector.js'
 import { pickChats, pickItems, pickMessages, pickRunShow, pickRuns, pickWorker, pickWorktrees, pickBots } from '../src/core/pick.js'
 import { snapshotKey, statusText } from '../src/core/snapshot.js'
 import { clip } from '../src/core/text.js'
-import { BOT, D_CHECKOUT, D_GONE, D_HOME, fakeCli, fakeRun, RUN } from './fixtures.js'
+import { BOT, D_CHECKOUT, D_GONE, D_HOME, fakeCli, fakeRun, fullWorker, RUN } from './fixtures.js'
 
 const NOW = 1_765_000_000_000
 
@@ -24,7 +24,7 @@ test('pickers keep only the allowed fields: no SECRET_ string survives', () => {
     pickBots(cli.botList),
     pickChats(cli.botChats),
     pickItems(cli.botItems),
-    ...Object.values(cli.workers).map(pickWorker),
+    ...Object.values(cli.workers).map((w) => pickWorker(fullWorker(w))),
     pickMessages(cli.inbox),
     pickRuns(cli.runList),
     ...Object.values(cli.runShows).map(pickRunShow)
@@ -34,6 +34,12 @@ test('pickers keep only the allowed fields: no SECRET_ string survives', () => {
   for (const field of ['prompt', 'lastAssistantMessage', 'toolInput', 'preview', 'comment', 'body', 'subject', 'description', 'doneMeans', 'question', 'lastAsked', 'lastSaid', 'objective', 'taskTitle', 'specialty', 'closeNote', 'report']) {
     assert.ok(!text.includes(`"${field}":`), field)
   }
+})
+
+test('a worker keeps five fields of the full record, and no terminal once its work is handed on', () => {
+  const full = { ...fullWorker({ dispatchId: D_HOME, state: 'working', terminal: 'term_x', workspace: 'repo1::/w', pane: 'tab-a:pane-1' }), currentMonitorState: 'x' }
+  assert.deepEqual(pickWorker(full), { dispatchId: D_HOME, state: 'working', workspace: 'repo1::/w', terminal: 'term_x', pane: 'tab-a:pane-1' })
+  assert.equal(pickWorker({ ...full, handedOnTo: D_GONE }).terminal, null)
 })
 
 test('the snapshot holds no forbidden text, and is small', async () => {
@@ -116,7 +122,7 @@ test('tree: bot → chat → item → workspace → agent / PR, and bot → work
   assert.equal(api.depth, 0)
   const group = snapshot.groups.find((g) => g.id === api.group)
   assert.equal(group?.kind, 'repo')
-  assert.equal(group?.title, 'web-agent')
+  assert.equal(group?.title, 'help-desk')
   const children = snapshot.nodes.filter((n) => n.parent === bot.id).map((n) => n.title)
   assert.ok(children.indexOf('Home') < children.indexOf('Helper home'))
 })
@@ -129,7 +135,7 @@ test('order: running first, then waiting, then newest; groups follow the same ru
   assert.deepEqual(items, ['#30 Cart typo fix', '#31 Ship the redesign?', '#28 Report for next week', '#27 Dropped experiment'])
   const chats = snapshot.nodes.filter((n) => n.parent === bot.id && n.kind === 'chat').map((n) => n.title)
   assert.deepEqual(chats, ['Home', 'Sort feedback', 'Home, last week'])
-  assert.deepEqual(snapshot.groups.map((g) => g.title), [BOT, 'web-agent', 'payments', 'Unmatched ends'])
+  assert.deepEqual(snapshot.groups.map((g) => g.title), [BOT, 'help-desk', 'payments', 'Unmatched ends'])
   const index = new Map(snapshot.nodes.map((n, i) => [n.id, i]))
   for (const n of snapshot.nodes) if (n.parent) assert.ok((index.get(n.parent)) < (index.get(n.id)))
 })
@@ -223,6 +229,63 @@ test('worker-show: final dispatches are asked once; live ones again after 5 s', 
   assert.deepEqual(shows().sort(), [D_HOME, D_CHECKOUT].sort())
   assert.equal(calls.filter((c) => c[1] === 'run-show').length, 0)
   assert.ok(collector.state.runCoordinators[RUN])
+})
+
+const longRunList = (cli, before) => {
+  const other = Array.from({ length: before }, (_, i) => ({ id: `run_${String(i).padStart(12, '0')}` }))
+  const rest = Array.from({ length: 300 }, (_, i) => ({ id: `run_${String(i).padStart(12, 'f')}` }))
+  return { ...cli, runList: { runs: [...other, ...cli.runList.runs, ...rest] } }
+}
+
+const runRounds = (cli, opts = {}) => {
+  const calls = []
+  const clock = { now: NOW }
+  const box = { cli }
+  const collector = makeCollector({ run: fakeRun(() => box.cli, { ...opts, calls }), now: () => clock.now })
+  const count = async (step = 0) => {
+    clock.now += step
+    calls.length = 0
+    await collector.round('full')
+    return { lists: calls.filter((c) => c[1] === 'run-list').length, shows: calls.filter((c) => c[1] === 'run-show').length }
+  }
+  return { collector, count, box }
+}
+
+test('run-list: reads on until the runs that messages name are found, then stops', async () => {
+  const { collector, count } = runRounds(longRunList(fakeCli({ now: NOW }), 250))
+  assert.deepEqual(await count(), { lists: 3, shows: 2 })
+  assert.ok(collector.state.runCoordinators[RUN])
+  assert.deepEqual(await count(5000), { lists: 0, shows: 0 })
+  assert.deepEqual(await count(60000), { lists: 3, shows: 2 })
+  const near = runRounds(longRunList(fakeCli({ now: NOW }), 0))
+  assert.deepEqual(await near.count(), { lists: 1, shows: 2 })
+})
+
+test('run-list: stops at the page limit and leaves the run unmatched', async () => {
+  const { collector, count } = runRounds(longRunList(fakeCli({ now: NOW }), MAX_RUN_PAGES * 100))
+  assert.deepEqual(await count(), { lists: MAX_RUN_PAGES, shows: 0 })
+  assert.deepEqual(collector.state.runCoordinators, {})
+  const { snapshot } = collector.build()
+  assert.deepEqual(snapshot.errors, [])
+  const run = snapshot.nodes.find((n) => n.title === '? run')
+  const codex = snapshot.nodes.find((n) => n.kind === 'agent' && n.title.startsWith('Codex'))
+  const toRun = snapshot.links.filter((l) => l.kind === 'msg' && l.to === run.id)
+  assert.ok(toRun.length > 1)
+  assert.ok(!snapshot.links.some((l) => l.kind === 'msg' && l.to === codex.id))
+  assert.deepEqual(await count(5000), { lists: 0, shows: 0 })
+})
+
+test('run-list: a page that cannot be read keeps what was known and is tried again next round', async () => {
+  const fail = {}
+  const { collector, count } = runRounds(longRunList(fakeCli({ now: NOW }), 250), { fail })
+  await count()
+  const known = collector.state.runCoordinators[RUN]
+  fail['orchestration run-list'] = 'timeout'
+  assert.deepEqual(await count(60000), { lists: 1, shows: 0 })
+  assert.equal(collector.state.runCoordinators[RUN], known)
+  delete fail['orchestration run-list']
+  assert.deepEqual(await count(5000), { lists: 3, shows: 2 })
+  assert.deepEqual(collector.build().snapshot.errors, [])
 })
 
 test('rounds: fast runs only worktree ps; status adds bot list and items, no chats/mail', async () => {

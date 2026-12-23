@@ -1,5 +1,6 @@
 import { CHECKS_WORDS, clip, dispatchWord, hash, messageWord } from './text.js'
 import { addressKind, resolveAddress } from './resolve.js'
+import { isSessionAddress } from './commands.js'
 
 export const SNAPSHOT_VERSION = 1
 
@@ -7,6 +8,9 @@ const RANK = ({ running: 0, waiting: 1 })
 const rankOf = (state) => (state === 'running' ? RANK.running : state === 'waiting' ? RANK.waiting : 2)
 
 const byRankThenTime = (a, b) => a.rank - b.rank || (b.t ?? -Infinity) - (a.t ?? -Infinity) || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0)
+
+const ITEM_ORDER = Object.freeze({ active: 0, waiting: 1, normal: 2, dim: 3 })
+const sessionOf = (id) => (isSessionAddress(`orca_session_id:${id}`) ? `orca_session_id:${id}` : null)
 
 function agentState(agent) {
   if (agent.state === 'working') return { state: 'running', word: 'running' }
@@ -122,10 +126,10 @@ export function buildSnapshot(data) {
         st.state === 'running' && agent.toolName
           ? `using ${agent.toolName}`
           : `${chat.home ? 'Home chat' : 'chat'}${agent ? '' : chat.closed ? '' : ' · no open agent'}`
-      const cid = add({ id: `c${hash(chat.id)}`, kind: 'chat', title: chat.title || '(untitled)', sub, ...st, t: chat.lastActivityAt, click: true }).id
+      const cid = add({ id: `c${hash(chat.id)}`, kind: 'chat', title: chat.title || '(untitled)', sub, ...st, t: chat.lastActivityAt, click: true, ...(sessionOf(chat.id) ? { talk: true } : {}) }).id
       chatBySession.set(chat.id, cid)
       attach(bid, cid)
-      targets.set(cid, homeTarget(bot.name))
+      targets.set(cid, { ...homeTarget(bot.name), ...(sessionOf(chat.id) ? { session: sessionOf(chat.id) } : {}) })
       if (st.state === 'waiting') {
         const qid = add({ id: `q${cid}`, kind: 'wait', title: 'Your call', sub: 'This chat is waiting for you', state: 'waiting', word: 'waiting', t: chat.lastActivityAt, click: true }).id
         attach(cid, qid)
@@ -145,9 +149,11 @@ export function buildSnapshot(data) {
         sub: sub || 'not dispatched',
         ...st,
         t: item.lastActivityAt,
-        click: true
+        click: true,
+        ...(item.status === 'waiting' ? { wait: item.waitFor || 'On hold' } : {}),
+        ...(item.ask ? { ask: item.ask } : {})
       }).id
-      targets.set(iid, homeTarget(bot.name))
+      targets.set(iid, { ...homeTarget(bot.name), ...(item.uid ? { item: { uid: item.uid, event: item.event, closed: chats.some((c) => c.id === item.chatId && c.closed) } } : {}) })
       const parent = item.chatId && chatBySession.has(item.chatId) ? (chatBySession.get(item.chatId)) : bid
       attach(parent, iid)
       if (item.status === 'needs_you') {
@@ -171,6 +177,8 @@ export function buildSnapshot(data) {
 
   const workspaceById = new Map()
   const agentByAddress = new Map()
+  const nodeByPane = new Map()
+  const parentPanes = new Map()
   const agentBySession = new Map()
   const repoGroups = new Map()
 
@@ -192,6 +200,7 @@ export function buildSnapshot(data) {
       if (row.botHome && agent.orcaSessionId && chatBySession.has(agent.orcaSessionId)) {
         const cid = (chatBySession.get(agent.orcaSessionId))
         if (agent.address) agentByAddress.set(agent.address, cid)
+        if (agent.paneKey) nodeByPane.set(agent.paneKey, cid)
         continue
       }
       const ast = agentState(agent)
@@ -204,12 +213,15 @@ export function buildSnapshot(data) {
         ...ast,
         t: agent.stateStartedAt,
         click: Boolean(row.path),
+        ...(sessionOf(agent.orcaSessionId) ? { talk: true } : {}),
         ...(agent.childCount > 0 ? { badge: `+${agent.childCount} agents` } : {})
       }).id
       attach(wid, aid)
+      if (agent.paneKey) nodeByPane.set(agent.paneKey, aid)
+      if (agent.parentPaneKey) parentPanes.set(aid, agent.parentPaneKey)
       if (agent.address) agentByAddress.set(agent.address, aid)
       if (agent.orcaSessionId) agentBySession.set(agent.orcaSessionId, aid)
-      targets.set(aid, { kind: 'agent', path: row.path, paneKey: agent.paneKey, address: agent.address })
+      targets.set(aid, { kind: 'agent', path: row.path, paneKey: agent.paneKey, address: agent.address, ...(sessionOf(agent.orcaSessionId) ? { session: sessionOf(agent.orcaSessionId) } : {}) })
       if (ast.state === 'waiting') {
         const qid = add({ id: `q${aid}`, kind: 'wait', title: 'Your call', sub: `${name} is waiting for you`, state: 'waiting', word: 'waiting', t: agent.stateStartedAt, click: true }).id
         attach(aid, qid)
@@ -239,9 +251,10 @@ export function buildSnapshot(data) {
 
     const fromItems = itemsByWorkspace.get(row.worktreeId) ?? []
     if (fromItems.length > 0) {
+      const isLive = (e) => e.dispatches.some((ref) => dispatchEdgeState(String(data.workers[ref]?.state ?? 'unknown')) === 'running')
       const ranked = fromItems
-        .map((e) => ({ ...e, node: (nodes.get(e.item)) }))
-        .sort((a, b) => byRankThenTime(a.node, b.node))
+        .map((e) => ({ ...e, node: (nodes.get(e.item)), live: isLive(e) ? 0 : 1 }))
+        .sort((a, b) => (ITEM_ORDER[a.node.state] ?? 2) - (ITEM_ORDER[b.node.state] ?? 2) || a.live - b.live || byRankThenTime(a.node, b.node))
       ranked.forEach((entry, index) => {
         const states = entry.dispatches.map((ref) => String(data.workers[ref]?.state ?? 'unknown'))
         const live = states.find((s) => dispatchEdgeState(s) === 'running' || dispatchEdgeState(s) === 'normal')
@@ -263,6 +276,19 @@ export function buildSnapshot(data) {
       list.push(wid)
       repoGroups.set(repo, list)
     }
+  }
+
+  const atPane = (pane) => {
+    const session = pane?.match(/^structured-agent-session-([0-9a-f-]{36}):/)?.[1]
+    return nodeByPane.get(pane) ?? chatBySession.get(session) ?? agentBySession.get(session)
+  }
+  for (const [id, pane] of parentPanes) {
+    const sender = atPane(pane)
+    if (sender && sender !== id) nodes.get(id).sender = sender
+  }
+  for (const [ref, item] of itemByDispatch) {
+    const doer = atPane(data.workers[ref]?.pane)
+    if (doer) nodes.get(item).doers = [...new Set([...(nodes.get(item).doers ?? []), doer])]
   }
 
   const dispatchByTerminal = new Map()
@@ -435,6 +461,7 @@ export function buildSnapshot(data) {
   const snapshot = {
     v: SNAPSHOT_VERSION,
     generatedAt: data.now,
+    full: data.full === true,
     phase: data.worktrees ? 'ok' : data.errors.some((e) => e.cmd === 'worktree ps') ? 'error' : 'loading',
     orcaDown: data.errors.some((e) => e.code === 'runtime_unavailable' || e.code === 'ENOENT'),
     errors: data.errors.slice(0, 12),
@@ -444,7 +471,8 @@ export function buildSnapshot(data) {
     nodes: ordered,
     links: keptLinks
   }
-  return { snapshot, targets, stats: { ...stats, unknownAddresses: Object.fromEntries(unknownAddresses) } }
+  const senderOf = (addr) => resolveAddress(addr, 'from', { to: null, payload: { dispatchId: null } }, ix).node
+  return { snapshot, targets, senderOf, stats: { ...stats, unknownAddresses: Object.fromEntries(unknownAddresses) } }
 }
 
 export function snapshotKey(snapshot) {

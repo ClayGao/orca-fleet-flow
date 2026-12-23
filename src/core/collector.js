@@ -1,7 +1,8 @@
-import { commands, isDispatchId } from './commands.js'
+import { commands, isDispatchId, isItemCursor, isRunId } from './commands.js'
 import { pickBots, pickChats, pickItems, pickMessages, pickRunShow, pickRuns, pickWorker, pickWorktrees } from './pick.js'
 import { FINAL_DISPATCH_STATES } from './text.js'
 import { buildSnapshot } from './snapshot.js'
+import { makeHues } from './hues.js'
 
 export const LIVE_WORKER_RECHECK_MS = 5000
 export const RUN_RECHECK_MS = 60000
@@ -9,6 +10,8 @@ export const BOT_LIST_RECHECK_MS = 60000
 export const MISSING_RECHECK_MS = 60000
 export const MAX_WORKER_SHOWS_PER_ROUND = 60
 export const WORKER_SHOW_CONCURRENCY = 4
+export const MAX_ITEM_PAGES = 10
+export const MAX_RUN_PAGES = 10
 
 const HARD_FAILURE = /^(timeout|runtime_unavailable|spawn_failed|bad_output|E[A-Z_]+|exit_\d+|SIG[A-Z]+)$/
 
@@ -23,13 +26,15 @@ export function makeCollector({ run, now = () => Date.now() }) {
     workersAt: {},
     missingAt: {},
     messages: null,
-    runs: [],
     runCoordinators: {},
     runsAt: {},
     errors: new Map(),
     timings: {},
-    calls: 0
+    calls: 0,
+    full: false
   }
+
+  const paint = makeHues()
 
   async function runOne(command, options = {}) {
     state.calls++
@@ -57,14 +62,32 @@ export function makeCollector({ run, now = () => Date.now() }) {
     }
   }
 
+  async function fetchItems(bot) {
+    const result = await runOne(commands.botItems(bot))
+    if (!result) return null
+    const newest = pickItems(result)
+    if (!newest.cursor) return newest
+    const byNumber = new Map(newest.items.map((i) => [i.number, i]))
+    let cursor = null
+    for (let page = 0; page < MAX_ITEM_PAGES; page++) {
+      const more = await runOne(commands.openItems(bot, cursor))
+      if (!more) return null
+      const open = pickItems(more)
+      for (const item of open.items) byNumber.set(item.number, item)
+      cursor = open.cursor
+      if (!isItemCursor(cursor)) break
+    }
+    return { items: [...byNumber.values()], cursor }
+  }
+
   async function fetchBotData(what) {
     for (const bot of (state.bots ?? []).slice(0, 4)) {
       if (what.chats) {
         const chats = await runOne(commands.botChats(bot.name))
         if (chats) state.chats[bot.name] = pickChats(chats)
       }
-      const items = await runOne(commands.botItems(bot.name))
-      if (items) state.items[bot.name] = pickItems(items)
+      const items = await fetchItems(bot.name)
+      if (items) state.items[bot.name] = items
     }
     const names = new Set((state.bots ?? []).map((b) => b.name))
     for (const name of Object.keys(state.chats)) if (!names.has(name)) delete state.chats[name]
@@ -76,18 +99,45 @@ export function makeCollector({ run, now = () => Date.now() }) {
     if (result) state.messages = pickMessages(result)
   }
 
+  function namedRuns() {
+    const ids = (state.messages ?? []).flatMap((m) => [m.from, m.to]).map((addr) => addr?.match(/^run:(.+)$/)?.[1])
+    return new Set(ids.filter(isRunId))
+  }
+
+  async function findRuns(wanted) {
+    const missing = new Set(wanted)
+    const found = []
+    let cursor = null
+    for (let page = 0; page < MAX_RUN_PAGES; page++) {
+      const result = await runOne(commands.runList(cursor))
+      if (!result) return { found, missing: [] }
+      const listed = pickRuns(result)
+      for (const id of listed.ids) if (missing.delete(id)) found.push(id)
+      if (!missing.size || !listed.cursor || listed.cursor === cursor) break
+      cursor = listed.cursor
+    }
+    return { found, missing: [...missing] }
+  }
+
   async function fetchRuns() {
-    const result = await runOne(commands.runList())
-    if (!result) return
-    state.runs = pickRuns(result)
-    for (const id of state.runs) {
-      if (state.runsAt[id] && now() - state.runsAt[id] < RUN_RECHECK_MS) continue
+    const named = namedRuns()
+    for (const id of Object.keys(state.runsAt)) {
+      if (named.has(id)) continue
+      delete state.runsAt[id]
+      delete state.runCoordinators[id]
+    }
+    const due = [...named].filter((id) => !state.runsAt[id] || now() - state.runsAt[id] >= RUN_RECHECK_MS)
+    if (!due.length) return
+    const { found, missing } = await findRuns(due)
+    for (const id of missing) {
+      state.runsAt[id] = now()
+      delete state.runCoordinators[id]
+    }
+    for (const id of found) {
       const shown = await runOne(commands.runShow(id), { perId: true })
       state.runsAt[id] = now()
       if (shown) state.runCoordinators[id] = pickRunShow(shown).coordinator
     }
-    const keep = new Set(state.runs)
-    for (const id of Object.keys(state.runCoordinators)) if (!keep.has(id)) delete state.runCoordinators[id]
   }
 
   function wantedDispatches() {
@@ -132,7 +182,7 @@ export function makeCollector({ run, now = () => Date.now() }) {
   }
 
   function build() {
-    return buildSnapshot({
+    const built = buildSnapshot({
       worktrees: state.worktrees,
       bots: state.bots,
       chats: state.chats,
@@ -141,8 +191,11 @@ export function makeCollector({ run, now = () => Date.now() }) {
       messages: state.messages,
       runCoordinators: state.runCoordinators,
       errors: [...state.errors].map(([cmd, code]) => ({ cmd, code })),
+      full: state.full,
       now: now()
     })
+    paint(built.snapshot, now())
+    return built
   }
 
   async function round(kind, onPartial) {
@@ -160,6 +213,7 @@ export function makeCollector({ run, now = () => Date.now() }) {
     if (onPartial) onPartial()
     await fetchRuns()
     await fetchWorkers()
+    state.full = true
   }
 
   return { state, round, build, wantedDispatches }

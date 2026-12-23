@@ -56,28 +56,33 @@ const fakeVisibility = (state) => {
 const metric = (m, name) => m.metrics.find((x) => x.name === name)?.value ?? 0
 
 const browser = await chromium.launch({ headless: true })
+const system = await browser.newBrowserCDPSession()
+const cpu = async () => (await system.send('SystemInfo.getProcessInfo')).processInfo.reduce((sum, p) => sum + p.cpuTime, 0)
 try {
   for (const spec of cases) {
-    const [scenario, size = '420x877', theme = 'light'] = spec.split(':')
+    const [scenario, size = '420x877', theme = 'light', surface = 'panel', more = ''] = spec.split(':')
     const [width, height] = size.split('x').map(Number)
     const context = await browser.newContext({ viewport: { width, height } })
     const page = await context.newPage()
-    await page.goto(`http://127.0.0.1:${port}/dev/frame.html?scenario=${scenario}&theme=${theme}`)
-    await page.waitForSelector('.card')
+    await page.goto(`http://127.0.0.1:${port}/dev/frame.html?scenario=${scenario}&theme=${theme}${surface === 'editor' ? '&surface=editor' : ''}${more && `&${more}`}`)
+    await page.waitForSelector(surface === 'editor' ? '.b-card, .b-tile' : flags.wait ?? (/\bfull\b/.test(more) ? '.b-tile' : '.s-list'))
     if (css) await page.addStyleTag({ content: css })
     if (js) await page.addScriptTag({ content: js })
     await sleep(2000)
     const cdp = await context.newCDPSession(page)
     await cdp.send('Performance.enable')
+    const cpuBefore = await cpu()
     const before = await cdp.send('Performance.getMetrics')
     await sleep(5000)
     const after = await cdp.send('Performance.getMetrics')
+    const cpuAfter = await cpu()
     const row = {
       label: flags.label ?? '',
       case: spec,
       recalc5s: metric(after, 'RecalcStyleCount') - metric(before, 'RecalcStyleCount'),
       layout5s: metric(after, 'LayoutCount') - metric(before, 'LayoutCount'),
       task5s: +(metric(after, 'TaskDuration') - metric(before, 'TaskDuration')).toFixed(3),
+      cpu5s: +(cpuAfter - cpuBefore).toFixed(3),
       anim: await page.evaluate(pageAnimations),
       raf: await page.evaluate(frameRate)
     }

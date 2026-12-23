@@ -21,7 +21,7 @@ test('contributions: one panel, three events, one command for one status bar ite
   assert.equal(c.statusBarItems.length, 1)
   assert.equal(c.statusBarItems[0].command, c.commands[0].id)
   assert.equal(c.customEditors.length, 1)
-  assert.equal(c.customEditors[0].entry, c.panels[0].entry)
+  for (const { entry } of [c.customEditors[0], c.panels[0]]) assert.ok(existsSync(new URL(`../${entry}`, import.meta.url)))
   assert.deepEqual(c.customEditors[0].extensions, ['.fleetflow'])
   assert.equal(c.newFiles.length, 1)
   assert.equal(c.newFiles[0].extension, '.fleetflow')

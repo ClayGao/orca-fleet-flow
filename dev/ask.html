@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" class="light" data-surface="editor">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fleet Flow answer buttons</title>
+    <link rel="stylesheet" href="./orca-theme.css" />
+    <link rel="stylesheet" href="../src/ui/panel.css" />
+    <link rel="stylesheet" href="../src/ui/look.css" />
+    <link rel="stylesheet" href="../src/ui/board.css" />
+    <link rel="stylesheet" href="../src/ui/ask.css" />
+    <style>
+      html[data-surface='editor'] body { display: block; height: auto; overflow: auto; padding: 24px; background: var(--b-canvas); }
+      #world { display: flex; align-items: flex-start; gap: 22px; }
+      .holder { flex: none; width: 316px; padding: 10px 12px 9px; border-radius: 14px; background: var(--b-ask); box-shadow: 0 0 0 1px var(--b-hair2); }
+      .holder.waiting { box-shadow: 0 0 0 2.5px var(--b-yellow), 0 0 0 6px var(--b-glow); }
+    </style>
+  </head>
+  <body>
+    <div id="world"></div>
+    <script type="module" src="./ask.js"></script>
+  </body>
+</html>
